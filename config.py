@@ -24,3 +24,5 @@ CRAWL_MAX_PAGES = 200
 DATA_DIR = "data"
 CHROMA_DIR = f"{DATA_DIR}/chroma_db"
 PAGES_FILE = f"{DATA_DIR}/pages.json"
+
+MAX_HISTORY_MESSAGES = 6

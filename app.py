@@ -12,7 +12,9 @@ from config import (
     EMBEDDING_MODEL,
     CHROMA_DIR,
     TOP_K,
+    MAX_HISTORY_MESSAGES,
 )
+from classifier import classify_intent, get_response_for_intent, NON_HEALTH_SYSTEM_PROMPT
 
 st.set_page_config(
     page_title="Salut Xatbot",
@@ -22,7 +24,9 @@ st.set_page_config(
 
 SYSTEM_PROMPT = (
     "Ets un assistent de salut que respon preguntes sobre salut i el sistema sanitari català. "
-    "Respon sempre en català, basant-te exclusivament en la informació del Context proporcionat. "
+    "Respon sempre en català. Utilitza el Context proporcionat per a informació factual. "
+    "Tens memòria de la conversa: utilitza l'historial per entendre preguntes que fan "
+    "referència a coses que s'han dit anteriorment. "
     "Sigues clar, concís i amable. Si no tens informació suficient al Context per respondre, "
     "digues honestament que no ho saps. "
     "Al final de la resposta, inclou la secció **Fonts:** amb els enllaços de les fonts utilitzades."
@@ -78,6 +82,16 @@ def extract_sources(answer: str, chunks: list[dict]) -> list[dict]:
     return sources
 
 
+def clean_history_message(msg: dict) -> dict:
+    if msg["role"] == "assistant":
+        content = msg["content"]
+        idx = content.find("\n\n---\n**Fonts:**")
+        if idx != -1:
+            content = content[:idx]
+        return {"role": "assistant", "content": content}
+    return msg
+
+
 def main():
     st.title("🏥 Salut Xatbot")
     st.markdown(
@@ -106,6 +120,34 @@ def main():
             st.markdown(prompt)
 
         with st.chat_message("assistant"):
+            intent = classify_intent(prompt, client)
+
+            if intent != "health":
+                if intent == "non_health":
+                    placeholder = st.empty()
+                    full_response = ""
+                    stream = client.chat.completions.create(
+                        model=LLM_MODEL,
+                        messages=[
+                            {"role": "system", "content": NON_HEALTH_SYSTEM_PROMPT},
+                            {"role": "user", "content": prompt},
+                        ],
+                        stream=True,
+                        temperature=0.3,
+                        max_tokens=256,
+                    )
+                    for chunk in stream:
+                        if chunk.choices and chunk.choices[0].delta.content:
+                            full_response += chunk.choices[0].delta.content
+                            placeholder.markdown(full_response + "▌")
+                    placeholder.markdown(full_response)
+                else:
+                    response = get_response_for_intent(intent, client, prompt)
+                    st.markdown(response)
+                    full_response = response
+                st.session_state.messages.append({"role": "assistant", "content": full_response})
+                return
+
             status = st.status("Buscant informació...")
             try:
                 chunks = search_chunks(collection, client, prompt, TOP_K)
@@ -113,8 +155,14 @@ def main():
 
                 context = build_context(chunks)
 
+                history = st.session_state.messages[:-1]
+                if len(history) > MAX_HISTORY_MESSAGES:
+                    history = history[-MAX_HISTORY_MESSAGES:]
+                history = [clean_history_message(m) for m in history]
+
                 messages = [
                     {"role": "system", "content": SYSTEM_PROMPT},
+                    *history,
                     {"role": "user", "content": f"Context:\n{context}\n\nPregunta: {prompt}"},
                 ]
 

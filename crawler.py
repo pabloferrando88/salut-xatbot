@@ -39,9 +39,6 @@ SEED_URLS = [
 for letter in "abcdefghijklmnopqrstuvxyz":
     SEED_URLS.append(f"https://canalsalut.gencat.cat/ca/salut-a-z/{letter}/")
 
-MAX_PAGES = 200
-
-
 def _normalise(url: str) -> str:
     parsed = urlparse(url)
     path = parsed.path.rstrip("/") or "/"
@@ -116,7 +113,7 @@ async def crawl() -> list[dict]:
     seen: set[str] = set()
     pages: list[dict] = []
     queue: deque[str] = deque()
-    sem = asyncio.Semaphore(6)
+    sem = asyncio.Semaphore(1)
 
     for seed in SEED_URLS:
         n = _normalise(seed)
@@ -131,8 +128,6 @@ async def crawl() -> list[dict]:
     ) as client:
 
         async def process(url: str) -> None:
-            if len(pages) >= MAX_PAGES:
-                return
             async with sem:
                 wa_url = WA_BASE + "/" + url
                 try:
@@ -158,19 +153,18 @@ async def crawl() -> list[dict]:
                 title = _extract_title(soup)
                 section = _get_section(url)
                 pages.append({"url": url, "title": title, "section": section, "text": text, "date": snapshot_date})
-                print(f"  {len(pages):>3}/{MAX_PAGES}. {title[:58]}")
+                print(f"  {len(pages):>4}. {title[:58]}")
 
                 for link in _extract_links(soup, url):
                     n = _normalise(link)
                     if n not in seen:
                         seen.add(n)
-                        if len(seen) < MAX_PAGES * 5:
-                            queue.append(n)
+                        queue.append(n)
 
-                await asyncio.sleep(0.5)
+                await asyncio.sleep(1)
 
-        while queue and len(pages) < MAX_PAGES:
-            batch = [queue.popleft() for _ in range(min(6, len(queue))) if len(pages) < MAX_PAGES]
+        while queue:
+            batch = [queue.popleft() for _ in range(min(6, len(queue)))]
             if not batch:
                 break
             await asyncio.gather(*[process(url) for url in batch])

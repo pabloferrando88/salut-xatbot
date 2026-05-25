@@ -14,14 +14,6 @@ CHUNK_SIZE = 800
 CHUNK_OVERLAP = 200
 TOP_K = 5
 
-CRAWL_SEED_URLS = [
-    "https://canalsalut.gencat.cat/ca/salut-a-z/",
-    "https://canalsalut.gencat.cat/ca/vida-saludable/",
-    "https://canalsalut.gencat.cat/ca/sistema-salut/rol-ciutadania/que-cal-fer-si/",
-    "https://canalsalut.gencat.cat/ca/sistema-salut/prevencio-deteccio-malalties/",
-]
-CRAWL_MAX_PAGES = 200
-
 DATA_DIR = "data"
 CHROMA_DIR = f"{DATA_DIR}/chroma_db"
 PAGES_FILE = f"{DATA_DIR}/pages.json"

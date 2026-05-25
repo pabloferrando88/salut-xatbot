@@ -17,6 +17,7 @@ st.set_page_config(
     page_title="XatSalut",
     page_icon="🏥",
     layout="centered",
+    initial_sidebar_state="collapsed",
 )
 
 SYSTEM_PROMPT = (
@@ -106,6 +107,17 @@ def clean_history_message(msg: dict) -> dict:
     return msg
 
 
+def _build_augmented_query(prompt: str, history: list[dict], max_exchanges: int = 3) -> str:
+    recent = history[-max_exchanges * 2:]
+    lines = []
+    for m in recent:
+        role = "Usuari" if m["role"] == "user" else "Assistent"
+        text = m["content"]
+        lines.append(f"{role}: {text}")
+    lines.append(f"Usuari: {prompt}")
+    return "\n".join(lines)
+
+
 def main():
     with st.sidebar:
         st.markdown("### ℹ️ Sobre el projecte")
@@ -123,12 +135,6 @@ def main():
             "- **Vida saludable**: alimentació, activitat física, salut mental, etc.\n"
             "- **Sistema de salut**: prevenció, detecció, tràmits i rol de la ciutadania"
         )
-        st.markdown("**Limitacions:**")
-        st.markdown(
-            "Aquest xatbot **no substitueix** el consell d'un professional sanitari. "
-            "Si tens un problema de salut, consulta el teu metge o truca al "
-            "[061 Salut Respon](https://canalsalut.gencat.cat/ca/sistema-salut/rol-ciutadania/que-cal-fer-si/)."
-        )
         st.divider()
         st.caption(
             "Font: [Canal Salut](https://canalsalut.gencat.cat/ca/inici/) — "
@@ -140,10 +146,22 @@ def main():
         "Pregunta sobre salut i el sistema sanitari català. "
         "Les respostes es basen en el web [Canal Salut](https://canalsalut.gencat.cat/ca/inici/)."
     )
-    st.caption(
-        "Les dades provenen del web Canal Salut via Wayback Machine. "
-        "Cada font inclou la data de la càpsula corresponent."
-    )
+    with st.expander("Avís legal"):
+        st.caption(
+            "• Les dades provenen del web Canal Salut via Wayback Machine. "
+            "Cada font inclou la data de la càpsula corresponent."
+        )
+        st.caption(
+            "• **Privacitat**: Aquest xatbot, com a demostrador que és, "
+            "no pot garantir la confidencialitat de les dades, "
+            "que s'envien a APIs externes (OpenRouter). "
+            "En cap cas es fa un perfilat de l'usuari."
+        )
+        st.caption(
+            "• Aquest xatbot no substitueix el consell d'un professional sanitari. "
+            "Si tens un problema de salut, consulta el teu metge o truca al "
+            "[061 Salut Respon](https://canalsalut.gencat.cat/ca/sistema-salut/rol-ciutadania/que-cal-fer-si/)."
+        )
 
     try:
         collection = init_chroma()
@@ -199,15 +217,16 @@ def main():
 
             status.update(label="Buscant informació...")
             try:
-                chunks = search_chunks(collection, client, prompt, TOP_K)
-                status.update(label=f"Trobats {len(chunks)} fragments rellevants", state="running")
-
-                context = build_context(chunks)
-
                 history = st.session_state.messages[:-1]
                 if len(history) > MAX_HISTORY_MESSAGES:
                     history = history[-MAX_HISTORY_MESSAGES:]
                 history = [clean_history_message(m) for m in history]
+
+                augmented_query = _build_augmented_query(prompt, history)
+                chunks = search_chunks(collection, client, augmented_query, TOP_K)
+                status.update(label=f"Trobats {len(chunks)} fragments rellevants", state="running")
+
+                context = build_context(chunks)
 
                 language_hint = f"[Contesta a l'usuari en l'idioma: {language}]\n\n" if language else ""
                 messages = [

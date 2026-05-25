@@ -59,6 +59,22 @@ def embed_batch(client: OpenAI, texts: list[str], model: str) -> list[list[float
         return None
 
 
+def _remove_index_pages(pages: list[dict]) -> list[dict]:
+    urls = [p["url"] for p in pages]
+    stripped: list[dict] = []
+    removed = 0
+    for p in pages:
+        u = p["url"]
+        if any(other.startswith(u + "/") for other in urls):
+            print(f"  ╰ Descartada (pàgina índex): {u}")
+            removed += 1
+        else:
+            stripped.append(p)
+    if removed:
+        print(f"  {removed} pàgines índex descartades")
+    return stripped
+
+
 def main():
     os.makedirs(DATA_DIR, exist_ok=True)
 
@@ -69,6 +85,9 @@ def main():
     with open(PAGES_FILE, "r", encoding="utf-8") as f:
         pages = json.load(f)
     print(f"Carregades {len(pages)} pàgines")
+
+    pages = _remove_index_pages(pages)
+    print(f"Després de filtrar índex: {len(pages)} pàgines")
 
     all_chunks = []
     for p in pages:

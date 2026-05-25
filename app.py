@@ -1,3 +1,4 @@
+import os
 import re
 import time
 
@@ -17,26 +18,35 @@ from config import (
 from classifier import classify_intent, get_response_for_intent, NON_HEALTH_SYSTEM_PROMPT
 
 st.set_page_config(
-    page_title="Salut Xatbot",
+    page_title="XatSalut",
     page_icon="🏥",
     layout="centered",
 )
 
 SYSTEM_PROMPT = (
     "Ets un assistent de salut que respon preguntes sobre salut i el sistema sanitari català. "
-    "Respon sempre en català. Utilitza el Context proporcionat per a informació factual. "
+    "Respon en la mateixa llengua en què l'usuari t'ha fet la pregunta. "
+    "Utilitza el Context proporcionat per a informació factual. "
     "Tens memòria de la conversa: utilitza l'historial per entendre preguntes que fan "
     "referència a coses que s'han dit anteriorment. "
     "Sigues clar, concís i amable. Si no tens informació suficient al Context per respondre, "
     "digues honestament que no ho saps. "
-    "Al final de la resposta, inclou la secció **Fonts:** amb els enllaços de les fonts utilitzades."
+    "Al final de la resposta, inclou la secció **Fonts:** amb la llista de les fonts que has "
+    "utilitzat realment, incloent l'enllaç complet i la data d'actualització. Exemple:\n"
+    "**Fonts:**\n"
+    "- [Títol de la pàgina](url_completa) (consultat: YYYY-MM-DD)"
 )
 
 
 @st.cache_resource
 def init_chroma() -> chromadb.Collection:
     chroma_client = chromadb.PersistentClient(path=CHROMA_DIR)
-    return chroma_client.get_collection("canalsalut")
+    try:
+        return chroma_client.get_collection("canalsalut")
+    except Exception:
+        from indexer import main as run_indexer
+        run_indexer()
+        return chroma_client.get_collection("canalsalut")
 
 
 @st.cache_resource
@@ -55,8 +65,9 @@ def search_chunks(collection: chromadb.Collection, client: OpenAI, query: str, k
         for i in range(len(results["documents"][0])):
             chunks.append({
                 "text": results["documents"][0][i],
-                "title": results["metadatas"][0][i]["title"],
-                "url": results["metadatas"][0][i]["url"],
+                "title": results["metadatas"][0][i].get("title", ""),
+                "url": results["metadatas"][0][i].get("url", ""),
+                "date": results["metadatas"][0][i].get("date", ""),
                 "score": results["distances"][0][i] if results.get("distances") else None,
             })
     return chunks
@@ -68,35 +79,74 @@ def build_context(chunks: list[dict]) -> str:
     for c in chunks:
         if c["url"] not in seen_urls:
             seen_urls.add(c["url"])
-        parts.append(f"{c['text']}\nFont: {c['url']}")
+        date_str = f" (consultat: {c['date']})" if c.get("date") else ""
+        parts.append(f"{c['text']}\nFont: {c['url']}{date_str}")
     return "\n\n---\n\n".join(parts)
 
 
-def extract_sources(answer: str, chunks: list[dict]) -> list[dict]:
-    sources = []
+def extract_sources(answer: str, chunks: list[dict]) -> tuple[list[dict], list[dict]]:
+    used = []
+    unused = []
     seen_urls = set()
     for c in chunks:
         if c["url"] not in seen_urls:
             seen_urls.add(c["url"])
-            sources.append({"title": c["title"], "url": c["url"]})
-    return sources
+            source = {"title": c["title"], "url": c["url"], "date": c.get("date", "")}
+            if c["url"] in answer:
+                used.append(source)
+            else:
+                unused.append(source)
+    return used, unused
 
 
 def clean_history_message(msg: dict) -> dict:
     if msg["role"] == "assistant":
         content = msg["content"]
-        idx = content.find("\n\n---\n**Fonts:**")
-        if idx != -1:
-            content = content[:idx]
+        for marker in ["\n\n---\n**Altres fonts consultades:**", "\n\n---\n**Fonts:**"]:
+            idx = content.find(marker)
+            if idx != -1:
+                content = content[:idx]
         return {"role": "assistant", "content": content}
     return msg
 
 
 def main():
-    st.title("🏥 Salut Xatbot")
+    with st.sidebar:
+        st.markdown("### ℹ️ Sobre el projecte")
+        st.markdown(
+            "**XatSalut** és un assistent conversacional basat en "
+            "[RAG](https://en.wikipedia.org/wiki/Retrieval-augmented_generation) "
+            "que respon preguntes sobre salut i el sistema sanitari català "
+            "**exclusivament** a partir de contingut del web "
+            "[Canal Salut](https://canalsalut.gencat.cat/ca/inici/) "
+            "de la Generalitat de Catalunya."
+        )
+        st.markdown("**Seccions cobertes:**")
+        st.markdown(
+            "- **Salut A-Z**: informació divulgativa sobre malalties i temes de salut\n"
+            "- **Vida saludable**: alimentació, activitat física, salut mental, etc.\n"
+            "- **Sistema de salut**: prevenció, detecció, tràmits i rol de la ciutadania"
+        )
+        st.markdown("**Limitacions:**")
+        st.markdown(
+            "Aquest xatbot **no substitueix** el consell d'un professional sanitari. "
+            "Si tens un problema de salut, consulta el teu metge o truca al "
+            "[061 Salut Respon](https://canalsalut.gencat.cat/ca/sistema-salut/rol-ciutadania/que-cal-fer-si/)."
+        )
+        st.divider()
+        st.caption(
+            "Font: [Canal Salut](https://canalsalut.gencat.cat/ca/inici/) — "
+            "Generalitat de Catalunya"
+        )
+
+    st.title("🏥 XatSalut")
     st.markdown(
         "Pregunta sobre salut i el sistema sanitari català. "
         "Les respostes es basen en el web [Canal Salut](https://canalsalut.gencat.cat/ca/inici/)."
+    )
+    st.caption(
+        "Les dades provenen del web Canal Salut via Wayback Machine. "
+        "Cada font inclou la data de la càpsula corresponent."
     )
 
     try:
@@ -104,7 +154,7 @@ def main():
         client = init_openai()
     except Exception as e:
         st.error(f"Error d'inicialització: {e}")
-        st.info("Assegura't d'haver executat `python crawler.py` i `python indexer.py` primer.")
+        st.info("Assegura't que la base de dades existeix. Executa `python indexer.py` primer.")
         return
 
     if "messages" not in st.session_state:
@@ -120,17 +170,20 @@ def main():
             st.markdown(prompt)
 
         with st.chat_message("assistant"):
-            intent = classify_intent(prompt, client)
+            status = st.status("Analitzant pregunta...")
+            intent, language = classify_intent(prompt, client)
 
             if intent != "health":
+                status.update(label="Resposta generada", state="complete")
                 if intent == "non_health":
                     placeholder = st.empty()
                     full_response = ""
+                    language_hint = f"[Contesta a l'usuari en l'idioma: {language}]\n\n" if language else ""
                     stream = client.chat.completions.create(
                         model=LLM_MODEL,
                         messages=[
                             {"role": "system", "content": NON_HEALTH_SYSTEM_PROMPT},
-                            {"role": "user", "content": prompt},
+                            {"role": "user", "content": f"{language_hint}{prompt}"},
                         ],
                         stream=True,
                         temperature=0.3,
@@ -142,13 +195,13 @@ def main():
                             placeholder.markdown(full_response + "▌")
                     placeholder.markdown(full_response)
                 else:
-                    response = get_response_for_intent(intent, client, prompt)
+                    response = get_response_for_intent(intent, client, prompt, language)
                     st.markdown(response)
                     full_response = response
                 st.session_state.messages.append({"role": "assistant", "content": full_response})
                 return
 
-            status = st.status("Buscant informació...")
+            status.update(label="Buscant informació...")
             try:
                 chunks = search_chunks(collection, client, prompt, TOP_K)
                 status.update(label=f"Trobats {len(chunks)} fragments rellevants", state="running")
@@ -160,10 +213,11 @@ def main():
                     history = history[-MAX_HISTORY_MESSAGES:]
                 history = [clean_history_message(m) for m in history]
 
+                language_hint = f"[Contesta a l'usuari en l'idioma: {language}]\n\n" if language else ""
                 messages = [
                     {"role": "system", "content": SYSTEM_PROMPT},
                     *history,
-                    {"role": "user", "content": f"Context:\n{context}\n\nPregunta: {prompt}"},
+                    {"role": "user", "content": f"{language_hint}Context:\n{context}\n\nPregunta: {prompt}"},
                 ]
 
                 status.update(label="Generant resposta...")
@@ -183,11 +237,12 @@ def main():
                         full_response += chunk.choices[0].delta.content
                         placeholder.markdown(full_response + "▌")
 
-                sources = extract_sources(full_response, chunks)
-                if sources:
-                    full_response += "\n\n---\n**Fonts:**\n"
-                    for s in sources:
-                        full_response += f"- [{s['title']}]({s['url']})\n"
+                used_sources, unused_sources = extract_sources(full_response, chunks)
+                if unused_sources:
+                    full_response += "\n\n---\n**Altres fonts consultades:**\n"
+                    for s in unused_sources:
+                        date_str = f" (consultat: {s['date']})" if s.get("date") else ""
+                        full_response += f"- [{s['title']}]({s['url']}){date_str}\n"
 
                 placeholder.markdown(full_response)
                 status.update(label="Resposta generada", state="complete")

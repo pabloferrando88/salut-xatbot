@@ -21,7 +21,7 @@ def get_openai_client() -> OpenAI:
     return OpenAI(base_url=OPENAI_BASE_URL, api_key=OPENROUTER_API_KEY)
 
 
-def chunk_text(text: str, title: str, url: str) -> list[dict]:
+def chunk_text(text: str, title: str, url: str, date: str = "") -> list[dict]:
     paragraphs = [p.strip() for p in text.split("\n\n") if p.strip()]
     chunks = []
     buf = ""
@@ -32,7 +32,7 @@ def chunk_text(text: str, title: str, url: str) -> list[dict]:
             buf = (buf + "\n\n" + para).strip()
         else:
             if buf:
-                chunks.append({"text": buf, "title": title, "url": url})
+                chunks.append({"text": buf, "title": title, "url": url, "date": date})
             buf = para
             # overlap: walk back paragraphs until we fill OVERLAP chars
             overlap_chars = 0
@@ -45,7 +45,7 @@ def chunk_text(text: str, title: str, url: str) -> list[dict]:
             buf_start = i
 
     if buf:
-        chunks.append({"text": buf, "title": title, "url": url})
+        chunks.append({"text": buf, "title": title, "url": url, "date": date})
 
     return chunks
 
@@ -72,7 +72,7 @@ def main():
 
     all_chunks = []
     for p in pages:
-        chunks = chunk_text(p["text"], p["title"], p["url"])
+        chunks = chunk_text(p["text"], p["title"], p["url"], p.get("date", ""))
         all_chunks.extend(chunks)
     print(f"Total chunks: {len(all_chunks)}")
 
@@ -93,7 +93,7 @@ def main():
         texts = [c["text"] for c in batch]
         ids = [f"chunk_{start + i}" for i in range(len(batch))]
         metadatas = [
-            {"title": c["title"], "url": c["url"]}
+            {"title": c["title"], "url": c["url"], "date": c.get("date", "")}
             for c in batch
         ]
 

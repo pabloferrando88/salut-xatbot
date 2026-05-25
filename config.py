@@ -7,7 +7,8 @@ OPENAI_BASE_URL = "https://openrouter.ai/api/v1"
 OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY")
 
 LLM_MODEL = "deepseek/deepseek-v4-flash"
-EMBEDDING_MODEL = "qwen/qwen3-embedding-8b"
+CLASSIFIER_MODEL = "mistralai/mistral-small-3.2-24b-instruct"
+EMBEDDING_MODEL = "openai/text-embedding-3-small"
 
 CHUNK_SIZE = 800
 CHUNK_OVERLAP = 200

@@ -2,6 +2,7 @@ import asyncio
 import json
 import re
 from collections import deque
+from datetime import datetime
 from urllib.parse import urljoin, urlparse
 
 import httpx
@@ -141,6 +142,14 @@ async def crawl() -> list[dict]:
                     print(f"  ! {urlparse(url).path.rsplit('/', 1)[-1]} ({e})")
                     return
 
+                m = re.search(r'/web/(\d{14})', str(resp.url))
+                raw_ts = m.group(1) if m else ""
+                snapshot_date = (
+                    datetime.strptime(raw_ts, "%Y%m%d%H%M%S").strftime("%Y-%m-%d")
+                    if raw_ts
+                    else ""
+                )
+
                 soup = BeautifulSoup(resp.text, "lxml")
                 text = _clean_text(soup)
                 if len(text) < 80:
@@ -148,7 +157,7 @@ async def crawl() -> list[dict]:
 
                 title = _extract_title(soup)
                 section = _get_section(url)
-                pages.append({"url": url, "title": title, "section": section, "text": text})
+                pages.append({"url": url, "title": title, "section": section, "text": text, "date": snapshot_date})
                 print(f"  {len(pages):>3}/{MAX_PAGES}. {title[:58]}")
 
                 for link in _extract_links(soup, url):

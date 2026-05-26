@@ -1,5 +1,5 @@
 ---
-title: XatSalut
+title: Xatbot Canal Salut
 emoji: 🏥
 colorFrom: blue
 colorTo: green
@@ -9,7 +9,7 @@ app_file: app.py
 pinned: false
 ---
 
-# XatSalut 🏥
+# Xatbot Canal Salut 🏥
 
 Assistent conversacional basat en **RAG** (Retrieval-Augmented Generation) que respon preguntes sobre salut i el sistema sanitari català exclusivament a partir del web [Canal Salut](https://canalsalut.gencat.cat) de la Generalitat de Catalunya.
 
@@ -43,7 +43,7 @@ classifier.py  ─────────────────────�
 ```bash
 # 1. Clonar el repositori
 git clone <repo>
-cd salut-xatbot
+cd xatbot-canal-salut
 
 # 2. Crear i activar l'entorn virtual
 python -m venv .venv
@@ -78,7 +78,7 @@ L'aplicació es pot desplegar directament des de GitHub a Hugging Face Spaces.
 
 2. **Crear un Space a Hugging Face**:
    - Ves a https://huggingface.co/new-space
-   - **Space name**: `salut-xatbot` (o el nom que vulguis)
+   - **Space name**: `xatbot-canal-salut` (o el nom que vulguis)
    - **License**: MIT (o la que prefereixis)
    - **Space SDK**: selecciona **Streamlit**
    - **Space hardware**: Free (té suficient)
@@ -87,7 +87,7 @@ L'aplicació es pot desplegar directament des de GitHub a Hugging Face Spaces.
 3. **Connectar amb GitHub**:
    - A la configuració del Space, ves a la pestanya **Settings**
    - A **Repository > Mirror this Space from a GitHub repository**
-   - Selecciona el repositori `salut-xatbot`
+   - Selecciona el repositori `xatbot-canal-salut`
    - HF sincronitzarà automàticament els canvis des de GitHub
 
 4. **Configurar secrets**:
@@ -96,7 +96,7 @@ L'aplicació es pot desplegar directament des de GitHub a Hugging Face Spaces.
 
 5. **Desplegament**:
    - HF Spaces construirà i desplegarà l'app automàticament
-   - En acabar, l'app serà visible a `https://<usuari>-salut-xatbot.hf.space`
+   - En acabar, l'app serà visible a `https://<usuari>-xatbot-canal-salut.hf.space`
 
 ### Nota sobre les dades
 
@@ -105,7 +105,7 @@ El repositori ja conté `data/pages.json` i `data/chroma_db/` amb el contingut p
 ## Estructura del projecte
 
 ```
-salut-xatbot/
+xatbot-canal-salut/
 ├── app.py                 # Interfície Streamlit (RAG + xat)
 ├── classifier.py          # Classificador d'intencions
 ├── config.py              # Configuració central

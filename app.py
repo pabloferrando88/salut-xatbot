@@ -14,7 +14,7 @@ from config import (
 from classifier import classify_intent, get_response_for_intent, NON_HEALTH_SYSTEM_PROMPT
 
 st.set_page_config(
-    page_title="XatSalut",
+    page_title="Xatbot Canal Salut",
     page_icon="🏥",
     layout="centered",
     initial_sidebar_state="collapsed",
@@ -122,7 +122,7 @@ def main():
     with st.sidebar:
         st.markdown("### ℹ️ Sobre el projecte")
         st.markdown(
-            "**XatSalut** és un assistent conversacional basat en "
+            "**Xatbot Canal Salut** és un assistent conversacional basat en "
             "[RAG](https://en.wikipedia.org/wiki/Retrieval-augmented_generation) "
             "que respon preguntes sobre salut i el sistema sanitari català "
             "**exclusivament** a partir de contingut del web "
@@ -141,7 +141,7 @@ def main():
             "Generalitat de Catalunya"
         )
 
-    st.title("🏥 XatSalut")
+    st.title("🏥 Xatbot Canal Salut")
     st.markdown(
         "Pregunta sobre salut i el sistema sanitari català. "
         "Les respostes es basen en el web [Canal Salut](https://canalsalut.gencat.cat/ca/inici/)."
@@ -152,13 +152,13 @@ def main():
             "Cada font inclou la data de la càpsula corresponent."
         )
         st.caption(
-            "• **Privacitat**: Aquest xatbot, com a demostrador que és, "
+            "• **Privacitat**: Aquest Xatbot Canal Salut, com a demostrador que és, "
             "no pot garantir la confidencialitat de les dades, "
             "que s'envien a APIs externes (OpenRouter). "
             "En cap cas es fa un perfilat de l'usuari."
         )
         st.caption(
-            "• Aquest xatbot no substitueix el consell d'un professional sanitari. "
+            "• Aquest Xatbot Canal Salut no substitueix el consell d'un professional sanitari. "
             "Si tens un problema de salut, consulta el teu metge o truca al "
             "[061 Salut Respon](https://canalsalut.gencat.cat/ca/sistema-salut/rol-ciutadania/que-cal-fer-si/)."
         )
@@ -179,6 +179,8 @@ def main():
             st.markdown(msg["content"])
 
     if prompt := st.chat_input("Fes una pregunta sobre salut..."):
+        if len(prompt) > 1500:
+            prompt = prompt[:1500]
         st.session_state.messages.append({"role": "user", "content": prompt})
         with st.chat_message("user"):
             st.markdown(prompt)
@@ -254,10 +256,9 @@ def main():
 
                 used_sources, unused_sources = extract_sources(full_response, chunks)
                 if unused_sources:
-                    full_response += "\n\n---\n**Altres fonts consultades:**\n"
+                    full_response += "\n\n---\n**Enllaços relacionats:**\n"
                     for s in unused_sources:
-                        date_str = f" (consultat: {s['date']})" if s.get("date") else ""
-                        full_response += f"- [{s['title']}]({s['url']}){date_str}\n"
+                        full_response += f"- [{s['title']}]({s['url']})\n"
 
                 placeholder.markdown(full_response)
                 status.update(label="Resposta generada", state="complete")

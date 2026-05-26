@@ -1,7 +1,7 @@
 [project]
-name = "salut-xatbot"
+name = "xatbot-canal-salut"
 version = "0.1.0"
-description = "Xatbot de salut que respon preguntes sobre el sistema sanitari català"
+description = "Xatbot Canal Salut - Assistent conversacional que respon preguntes sobre el sistema sanitari català"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
